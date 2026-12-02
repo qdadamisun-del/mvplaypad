@@ -23,6 +23,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,
 button,input,select{font:inherit;color:inherit}
 button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
 button:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);color:#0b1a19;border-color:var(--accent);font-weight:600}
 button.small{padding:3px 8px;font-size:12px}
 button.danger:hover{border-color:var(--danger);color:var(--danger)}
@@ -157,6 +158,11 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
 .modalBtns button{min-width:120px;padding:10px 16px}
 .modalBtns button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:700px){ .appFoot{padding-bottom:90px} }
+.ytForm{display:flex;gap:6px;align-items:center}
+.ytForm input{width:230px}
+#ytWrap{position:relative;width:100%;max-width:720px;margin:0 auto 10px;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+#ytWrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media (max-width:700px){ .ytForm{width:100%} .ytForm input{flex:1;width:auto} }
 .stampBar{display:none;background:rgba(246,173,85,.12);border:1px solid var(--accent2);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px;line-height:1.7}
 .stampBar.on{display:block}
 </style>
@@ -166,6 +172,7 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
   <h1>歌曲段落設計<span>－MV拍攝小幫手</span></h1>
   <button class="filebtn primary">🎵 載入歌曲<input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac"></button>
   <button class="filebtn">📝 載入歌詞 (.lrc/.txt)<input type="file" id="lrcFile" accept=".lrc,.txt,text/plain"></button>
+  <span id="ytForm" class="ytForm"><input type="text" id="ytUrl" placeholder="或貼上 YouTube 連結" inputmode="url"><button id="ytBtn">▶ 載入</button></span>
   <button id="demoBtn">試玩示範</button>
   <span id="songName">尚未載入歌曲</span>
   <span class="spacer"></span>
@@ -175,6 +182,7 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
   <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
     <section class="panel">
       <h2>波形 <span class="muted hideMobile" style="letter-spacing:0;font-weight:400">點擊跳轉，拖曳選取範圍後按「新增區段」</span></h2>
+      <div id="ytWrap" hidden><div id="ytPlayer"></div></div>
       <div id="waveWrap"><canvas id="wave"></canvas><div id="dropHint">把音樂檔拖到這裡，或按上方「載入歌曲」<br>支援 MP3 / M4A / WAV / OGG / FLAC</div></div>
       <div class="transport">
         <button id="playBtn" class="primary" style="min-width:90px">▶ 播放</button>
@@ -184,7 +192,7 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
       </div>
       <div class="transport transportOpts">
         <label title="自由播放時的速度（Pad 會用各自設定的速度）">整體速度 <select id="rate" class="rateSel"></select></label>
-        <label title="變速時保持原本音高；取消勾選則像唱盤一樣速度和音高一起變"><input type="checkbox" id="keepPitch" checked> 變速不變調</label>
+        <label id="keepPitchLbl" title="變速時保持原本音高；取消勾選則像唱盤一樣速度和音高一起變"><input type="checkbox" id="keepPitch" checked> 變速不變調</label>
         <label title="Pad 播完後是否接著播放下去"><input type="checkbox" id="continueAfter"> 區段播完繼續播</label>
         <label title="段落有設預備秒數時的預備方式">預備方式 <select id="preMode" class="rateSel"><option value="click">節拍器倒數（嗒、嗒…）</option><option value="music">從段落前面的音樂開始播</option></select></label>
       </div>
@@ -265,6 +273,7 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
         <label class="muted"><input type="checkbox" id="expPre"> 包含預備秒數（從段落前面的音樂開始）</label>
         <label class="muted"><input type="checkbox" id="expRate"> 套用段落倍速（輸出檔音高會跟著變）</label>
         <button id="expBtn" class="primary">⬇ 輸出 MP3</button>
+        <span class="muted" id="expNote" hidden>YouTube 影片受版權保護，無法輸出 MP3。</span>
         <span class="muted" id="expStatus"></span>
       </div>
     </section>
@@ -300,6 +309,7 @@ select.rateSel{background:var(--bg);border:1px solid var(--line);border-radius:6
       <ul>
         <li>本工具只提供播放、剪輯與歌詞同步的功能，<b>不提供、也不散布任何音樂或歌詞</b>。</li>
         <li>你載入的歌曲、歌詞，以及輸出的 MP3，版權屬於原權利人。請只使用你有權使用的內容，例如自己購買或取得授權的音樂、自己創作的作品。</li>
+        <li>貼上 YouTube 連結時，影片是透過 YouTube 官方播放器線上播放，本工具不會下載或儲存影片與聲音，也無法輸出 MP3；使用時請遵守 YouTube 的服務條款。</li>
         <li>輸出的檔案僅適合個人練習、教學或已取得授權的表演使用。未經授權公開散布、上傳、販售或做商業用途，可能侵害著作權，責任由使用者自行負擔。</li>
       </ul>
       <h3>資料與隱私</h3>
@@ -681,12 +691,13 @@ function parseTime(str){
   return +str;
 }
 function toast(msg,ms){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),ms||1800); }
-const duration = () => buffer ? buffer.duration : 0;
+const duration = () => buffer ? buffer.duration : (typeof ytReady!=="undefined" && ytReady ? ytDur : 0);
 
 function position(){
   if(!P.playing) return P.offset;
   if(P.countEnd && ctx.currentTime < P.countEnd) return P.origin;      // 預備拍倒數中
   if(P.mode==="media") return Math.min(audioEl.currentTime, P.to!=null?P.to:duration());
+  if(P.mode==="yt") return yt ? Math.min(yt.getCurrentTime(), P.to!=null?P.to:duration()) : P.offset;
   let t = P.origin + (ctx.currentTime - P.startedAt) * P.curRate;
   if(P.loop && P.to!=null){ const len=P.to-P.from; if(len>0 && t>=P.to) t = P.from + ((t-P.from)%len); }
   else if(P.to!=null) t=Math.min(t,P.to);
@@ -698,6 +709,7 @@ function stopSource(){
   clearTimeout(P.mediaTimer);
   (P.clicks||[]).forEach(o=>{ try{o.stop();}catch(e){} }); P.clicks=[]; P.countEnd=0;
   if(P.mode==="media"){ audioEl.pause(); audioEl.volume=+$("vol").value; }
+  if(P.mode==="yt" && yt){ P.ytCmdAt=performance.now(); yt.pauseVideo(); yt.setVolume(Math.round(+$("vol").value*100)); }
   if(P.src){
     const s=P.src, g=P.gain; P.src=null;
     try{ const now=ctx.currentTime; g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value,now); g.gain.linearRampToValueAtTime(0,now+0.012); s.stop(now+0.015);}catch(e){}
@@ -707,6 +719,7 @@ function stopSource(){
 function onEnd(){
   const endPos = P.to!=null ? P.to : duration();
   if(P.mode==="media"){ audioEl.pause(); audioEl.volume=+$("vol").value; }
+  if(P.mode==="yt" && yt){ P.ytCmdAt=performance.now(); yt.pauseVideo(); yt.setVolume(Math.round(+$("vol").value*100)); }
   P.src=null; P.playing=false; P.offset=endPos; P.countEnd=0; const wasSeg=P.seg; P.seg=null; P.to=null; P.loop=false;
   if(wasSeg && $("continueAfter").checked && endPos < duration()-0.05){ play(endPos); }
   updateUI();
@@ -728,11 +741,12 @@ function scheduleClicks(t0, secs){
 // from：從哪裡開始；loopFrom：循環回到哪裡（預設同 from）
 // opt.fade：結束前淡出秒數（不循環時才有）；opt.countIn：開始前的預備拍秒數
 function play(from, to=null, loop=false, seg=null, rate=null, loopFrom=null, opt={}){
-  if(!buffer) return;
+  if(!hasSong()) return;
   ensureCtx();
   stopSource();
   from = Math.max(0, Math.min(from, duration()-0.001));
   rate = rate || P.rate;
+  if(!buffer && ytReady) return ytPlay(from,to,loop,seg,rate,loopFrom==null?from:loopFrom,opt);
   const fade = (!loop && to!=null) ? Math.max(0, Math.min(opt.fade||0, (to-from)/rate)) : 0;
   const countIn = Math.max(0, opt.countIn||0);
   const useMedia = Math.abs(rate-1)>0.001 && $("keepPitch").checked && songURL;
@@ -781,7 +795,7 @@ audioEl.addEventListener("ended",()=>{ if(P.playing && P.mode==="media") onEnd()
 function pause(){ if(!P.playing) return; P.offset=position(); stopSource(); P.playing=false; P.seg=null; P.to=null; P.loop=false; updateUI(); }
 function stop(){ stopSource(); P.playing=false; P.seg=null; P.to=null; P.loop=false; P.offset=0; updateUI(); }
 function seek(t){ t=Math.max(0,Math.min(t,duration())); if(P.playing && !P.seg) play(t); else { if(P.playing) stopSource(); P.playing=false; P.seg=null; P.offset=t; } updateUI(); }
-function togglePlay(){ if(!buffer) return; if(P.playing) pause(); else play(P.offset>=duration()-0.01?0:P.offset); }
+function togglePlay(){ if(!hasSong()) return; if(P.playing) pause(); else play(P.offset>=duration()-0.01?0:P.offset); }
 
 // 播放區段。resumeAt 有值時（例如中途改速度）就從那裡接著播，不再重新預備
 function playSeg(seg, resumeAt=null){
@@ -792,7 +806,7 @@ function playSeg(seg, resumeAt=null){
   play(seg.start, seg.end, seg.loop, seg.id, rate, seg.start, {fade, countIn: pre>0 ? pre/1 : 0});
 }
 function triggerPad(seg){
-  if(!buffer) return toast("請先載入歌曲");
+  if(!hasSong()) return toast("請先載入歌曲");
   if(P.playing && P.seg===seg.id){ pause(); return; }
   playSeg(seg);
 }
@@ -810,6 +824,95 @@ function bufferToWavURL(buf){
   return URL.createObjectURL(new Blob([dv],{type:"audio/wav"}));
 }
 
+// ---------- YouTube 模式 ----------
+// 用 YouTube 官方嵌入播放器播放；只能在網址版（PWA，https）使用
+let yt=null, ytReady=false, ytId=null, ytDur=0, ytPending=null, ytApiP=null;
+const YT_OK = location.protocol.startsWith("http") && !IN_CLAUDE_EARLY();
+function IN_CLAUDE_EARLY(){ return !!(window.claude && typeof window.claude.use==="function"); }
+const hasSong = () => !!buffer || ytReady;
+function parseYouTube(u){
+  u=String(u||"").trim(); if(/^[\w-]{11}$/.test(u)) return u;
+  const m=u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m?m[1]:null;
+}
+function loadYtApi(){
+  if(window.YT && window.YT.Player) return Promise.resolve();
+  if(ytApiP) return ytApiP;
+  ytApiP=new Promise((res,rej)=>{
+    const prev=window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady=()=>{ if(prev) try{prev();}catch(e){} res(); };
+    const s=document.createElement("script"); s.src="https://www.youtube.com/iframe_api"; s.onerror=()=>{ ytApiP=null; rej(new Error("api")); }; document.head.appendChild(s);
+  });
+  return ytApiP;
+}
+async function loadYouTube(url, pendingProject){
+  if(!YT_OK) return toast("YouTube 功能請在網址版（PWA）使用",3500);
+  const id=parseYouTube(url); if(!id) return toast("看不懂這個連結，請貼 YouTube 影片網址");
+  try{ await loadYtApi(); }catch(e){ return toast("無法連到 YouTube，請確認網路",3000); }
+  stop();
+  // 切換成 YouTube：清掉本機音檔
+  if(songURL) URL.revokeObjectURL(songURL); songURL=null; audioEl.removeAttribute("src"); buffer=null; peaks=null;
+  ytReady=false; ytId=id; ytPending=pendingProject||null; sel=null; markIn=markOut=null;
+  $("ytWrap").hidden=false; $("dropHint").style.display="none"; $("songName").textContent="YouTube 載入中…";
+  if(yt){ yt.cueVideoById(id); return; }
+  yt=new YT.Player("ytPlayer",{ videoId:id, width:"100%", height:"100%",
+    playerVars:{playsinline:1, rel:0, modestbranding:1, controls:1, origin:location.origin},
+    events:{ onReady:()=>ytOnLoaded(), onStateChange:ytState, onError:ytError } });
+}
+function ytOnLoaded(){
+  // cue 之後 duration 可能還是 0，稍等再讀
+  let tries=0; const go=()=>{
+    const d=yt.getDuration&&yt.getDuration();
+    if(!d && tries++<40) return setTimeout(go,150);
+    ytDur=d||0; ytReady=true;
+    const vd=(yt.getVideoData&&yt.getVideoData())||{}; songTitle=vd.title||("YouTube "+ytId); songKey="yt:"+ytId;
+    $("songName").textContent="▶ "+songTitle+"（"+fmt(ytDur)+"）";
+    $("searchQ").value=songTitle;
+    yt.setVolume(Math.round(+$("vol").value*100));
+    if(ytPending){ const d=ytPending; ytPending=null; applyProject(d); }
+    else { if(!restore()) segments=[]; segments.forEach(s=>{ if(!s.rate) s.rate=1; if(s.pre==null) s.pre=0; if(s.fade==null) s.fade=1; }); setTimeout(cloudRestoreForSong,0); }
+    renderAll(); updateModeUI();
+    toast("已載入 YouTube 影片，可以開始設定段落",2500);
+  }; go();
+}
+function ytState(e){
+  // 使用者直接按影片上的播放／暫停時，同步狀態（自己下的指令 0.8 秒內不理會）
+  if(performance.now()-(P.ytCmdAt||0)<800) return;
+  if(e.data===1 && !P.playing){ Object.assign(P,{playing:true,mode:"yt",seg:null,to:null,loop:false,from:0,origin:0,countEnd:0,fade:0,curRate:yt.getPlaybackRate()}); updateUI(); }
+  else if((e.data===2||e.data===0) && P.playing && P.mode==="yt" && !countdownLeft()){ P.offset=yt.getCurrentTime(); P.playing=false; P.seg=null; P.to=null; P.loop=false; updateUI(); }
+  else if(e.data===5 && ytReady===false){ ytOnLoaded(); }
+}
+function ytError(e){
+  const c=e&&e.data; $("songName").textContent="YouTube 影片無法播放";
+  toast(c===101||c===150 ? "這部影片的擁有者不允許嵌入播放，請換別的影片" : c===100 ? "找不到這部影片（可能已刪除或設為私人）" : "YouTube 播放發生錯誤（代碼 "+c+"）",4000);
+}
+function ytPlay(from,to,loop,seg,rate,loopFrom,opt){
+  const fade=(!loop&&to!=null)?Math.max(0,Math.min(opt.fade||0,(to-from)/rate)):0, countIn=Math.max(0,opt.countIn||0);
+  if(rate<0.25) toast("YouTube 最慢只能 ×0.25，已用 ×0.25 播放");
+  ensureCtx();
+  const now=ctx.currentTime;
+  Object.assign(P,{playing:true,from:loopFrom,origin:from,to,loop,seg,offset:from,curRate:rate,fade,mode:"yt",countEnd:countIn?now+countIn:0,ytCmdAt:performance.now()});
+  P.clicks = countIn ? scheduleClicks(now, countIn) : [];
+  yt.setVolume(Math.round(+$("vol").value*100)); yt.setPlaybackRate(Math.max(0.25,rate));
+  yt.seekTo(from,true);
+  if(countIn){ yt.pauseVideo(); P.mediaTimer=setTimeout(()=>{ P.ytCmdAt=performance.now(); yt.playVideo(); }, countIn*1000); }
+  else yt.playVideo();
+  updateUI();
+}
+function ytTick(){
+  if(!P.playing || P.mode!=="yt" || !yt || countdownLeft()>0) return;
+  const t=yt.getCurrentTime(), vol=+$("vol").value;
+  if(P.fade>0 && P.to!=null){ const rem=(P.to-t)/P.curRate; yt.setVolume(Math.round(Math.max(0,Math.min(1,rem/P.fade))*vol*100)); }
+  if(P.to!=null && t >= P.to-0.03){
+    if(P.loop){ P.ytCmdAt=performance.now(); yt.seekTo(P.from,true); } else onEnd();
+  }
+}
+function updateModeUI(){
+  const isYt=!buffer && ytReady;
+  $("ytWrap").hidden=!ytId || !!buffer;
+  $("expBtn").disabled=isYt; $("expNote").hidden=!isYt;
+  $("estBtn").hidden=isYt;
+  $("keepPitchLbl").hidden=isYt;
+}
+
 // ---------- 載入歌曲 ----------
 async function loadAudioFile(file){
   ensureCtx();
@@ -821,7 +924,7 @@ async function loadAudioFile(file){
   }catch(e){ console.error(e); $("songName").textContent="無法解碼這個檔案"; toast("這個格式瀏覽器無法播放，請換 MP3/WAV/M4A"); }
 }
 function setSong(buf, title, key, url){
-  stop(); if(songURL) URL.revokeObjectURL(songURL); songURL=url||null; audioEl.removeAttribute("src"); buffer=buf; songTitle=title; songKey=key; sel=null; markIn=markOut=null;
+  stop(); if(yt){ try{ yt.stopVideo(); }catch(e){} } ytReady=false; ytId=null; if(songURL) URL.revokeObjectURL(songURL); songURL=url||null; audioEl.removeAttribute("src"); buffer=buf; songTitle=title; songKey=key; sel=null; markIn=markOut=null;
   $("songName").textContent = title + "（" + fmt(buf.duration) + "）";
   $("dropHint").style.display="none";
   computePeaks();
@@ -829,7 +932,7 @@ function setSong(buf, title, key, url){
   if(!restore()){ segments=[]; }
   if(typeof cloudRestoreForSong==="function") setTimeout(cloudRestoreForSong,0);
   segments.forEach(s=>{ if(!s.rate) s.rate=1; if(s.pre==null) s.pre=0; if(s.fade==null) s.fade=1; });
-  renderAll();
+  renderAll(); updateModeUI();
 }
 
 function computePeaks(){
@@ -849,8 +952,8 @@ function drawWave(){
   const c=$("wave"), W=c.clientWidth*devicePixelRatio|0, H=c.clientHeight*devicePixelRatio|0;
   if(c.width!==W||c.height!==H){ c.width=W; c.height=H; if(buffer) computePeaks(); }
   const g=c.getContext("2d"); g.clearRect(0,0,W,H);
-  if(!buffer||!peaks) return;
-  const d=duration(), x=t=>t/d*W, dpr=devicePixelRatio;
+  if(!hasSong()) return;
+  const d=duration(), x=t=>t/d*W, dpr=devicePixelRatio; if(!d) return;
   // 區段
   segments.forEach(s=>{
     g.fillStyle=s.color+(P.seg===s.id?"66":"33"); g.fillRect(x(s.start),0,x(s.end)-x(s.start),H);
@@ -862,7 +965,13 @@ function drawWave(){
   if(markIn!=null){ g.fillStyle="#f6ad55"; g.fillRect(x(markIn)-dpr,0,2*dpr,H); }
   if(markOut!=null){ g.fillStyle="#f6ad55"; g.fillRect(x(markOut)-dpr,0,2*dpr,H); }
   // 波形
-  const pos=position(), px=x(pos), n=peaks.length/2, mid=H/2;
+  const pos=position(), px=x(pos), mid=H/2;
+  if(!peaks){ // YouTube：沒有波形，畫時間軸
+    g.fillStyle="#4a5263"; g.fillRect(0,mid-3*dpr,W,6*dpr); g.fillStyle="#4fd1c5"; g.fillRect(0,mid-3*dpr,px,6*dpr);
+    g.fillStyle="rgba(255,255,255,.35)"; g.font=(10*dpr)+"px system-ui";
+    const step=d>240?30:d>90?15:5; for(let t=0;t<=d;t+=step){ g.fillRect(x(t),mid+6*dpr,dpr,5*dpr); if(t%(step*2)===0) g.fillText(fmt(t).replace(/\.\d+$/,""),x(t)+2*dpr,mid+20*dpr); }
+  }
+  const n=peaks?peaks.length/2:0;
   for(let i=0;i<n;i++){
     const xi=i/n*W; g.fillStyle = xi<px ? "#4fd1c5" : "#4a5263";
     const mn=peaks[i*2], mx=peaks[i*2+1];
@@ -878,7 +987,7 @@ function drawWave(){
 (function waveMouse(){
   const wrap=$("waveWrap"); let down=null, moved=false;
   const tAt=e=>{ const r=wrap.getBoundingClientRect(); const cx=(e.touches?e.touches[0]:e).clientX; return Math.max(0,Math.min(1,(cx-r.left)/r.width))*duration(); };
-  const start=e=>{ if(!buffer) return; down=tAt(e); moved=false; };
+  const start=e=>{ if(!hasSong()) return; down=tAt(e); moved=false; };
   const move=e=>{ if(down==null) return; const t=tAt(e); if(Math.abs(t-down)>duration()*0.004){ moved=true; sel={a:Math.min(down,t),b:Math.max(down,t)}; updateSelInfo(); } };
   const end=e=>{ if(down==null) return; if(!moved){ sel=null; markIn=markOut=null; updateSelInfo(); seek(down);} else { markIn=sel.a; markOut=sel.b; } down=null; };
   wrap.addEventListener("mousedown",start); window.addEventListener("mousemove",move); window.addEventListener("mouseup",end);
@@ -900,7 +1009,7 @@ function updateSelInfo(){
 // ---------- 區段 ----------
 let segSeq=1;
 function addSegment(start,end,name){
-  if(!buffer) return toast("請先載入歌曲");
+  if(!hasSong()) return toast("請先載入歌曲");
   if(start==null||end==null||!(end>start)) return toast("請先選好起點與終點（終點要比起點晚）");
   const s={id:"s"+Date.now().toString(36)+(segSeq++),name:name||("區段 "+(segments.length+1)),start:+start.toFixed(3),end:+end.toFixed(3),loop:false,rate:1,pre:0,fade:1,color:COLORS[segments.length%COLORS.length]};
   segments.push(s); save(); renderAll(); return s;
@@ -995,7 +1104,7 @@ function renderLyrics(){
   if(!lyrics.length){ box.innerHTML='<div class="empty">尚未載入歌詞。<br>可載入 .lrc 同步歌詞檔，或按「編輯」貼上歌詞。</div>'; return; }
   lyrics.forEach((l,i)=>{
     const d=document.createElement("div"); d.className="ll"+(l.time==null?" unsynced":"")+(l.est?" est":"")+(stamping&&i===stampIdx?" next-stamp":""); d.dataset.i=i;
-    d.innerHTML=`<span class="t">${l.time==null?"未對時":fmt(l.time)}</span><span>${esc(l.text)||"♪"}</span>${buffer&&!stamping?'<button class="set" title="把這句設成目前播放位置">⌖</button>':""}`;
+    d.innerHTML=`<span class="t">${l.time==null?"未對時":fmt(l.time)}</span><span>${esc(l.text)||"♪"}</span>${hasSong()&&!stamping?'<button class="set" title="把這句設成目前播放位置">⌖</button>':""}`;
     const sb=d.querySelector(".set"); if(sb) sb.onclick=e=>{ e.stopPropagation(); l.time=+position().toFixed(2); l.est=false; lyrics.sort((a,b)=>(a.time??1e9)-(b.time??1e9)); lyricRaw=toLrc(); save(); renderAll(); toast("已更新這句時間"); };
     d.onclick=e=>{
       if(l.time==null) return;
@@ -1129,7 +1238,7 @@ async function estimateTimes(texts){
 
 let autoBusy=false;
 async function autoTime(mode){   // mode: "auto" | "online" | "estimate"
-  if(!buffer) return toast("請先載入歌曲，才能自動對時");
+  if(!hasSong()) return toast("請先載入歌曲，才能自動對時");
   if(autoBusy) return; autoBusy=true;
   const pasted=$("lyricText").value.trim();
   const texts = pasted ? pasted.split(/\r?\n/).map(l=>l.replace(/\[[^\]]*\]/g,"").trim()).filter(Boolean) : [];
@@ -1152,6 +1261,7 @@ async function autoTime(mode){   // mode: "auto" | "online" | "estimate"
       }
     }
     if(!texts.length) return toast("請先貼上歌詞文字");
+    if(!buffer){ toast("YouTube 影片無法分析音訊，請用「線上找時間」或「打點對時」",4000); return; }
     toast("分析音訊中…",9000);
     const times=await estimateTimes(texts);
     setTimedLyrics(texts.map((t,i)=>({time:times[i],text:t,est:true})));
@@ -1168,7 +1278,7 @@ function setTimedLyrics(arr){
 // 打點對時
 let stamping=false, stampIdx=0;
 function startStamp(){
-  if(!buffer) return toast("請先載入歌曲");
+  if(!hasSong()) return toast("請先載入歌曲");
   parseLyrics($("lyricText").value);
   if(!lyrics.length) return toast("請先貼上歌詞");
   lyrics.forEach(l=>l.time=null); stamping=true; stampIdx=0;
@@ -1218,6 +1328,7 @@ function renderExportTargets(){
 }
 let exporting=false;
 async function exportMp3(){
+  if(!buffer && ytReady) return toast("YouTube 影片無法輸出 MP3");
   if(!buffer) return toast("請先載入歌曲");
   if(typeof lamejs==="undefined") return toast("MP3 編碼器載入失敗");
   if(exporting) return; exporting=true; $("expBtn").disabled=true;
@@ -1285,9 +1396,11 @@ async function makeZip(files){
   return new Blob([...parts,...central,e],{type:"application/zip"});
 }
 
-function projectData(){ return {app:"segpad",version:1,song:songTitle,segments,lyrics:lyricRaw||toLrc()}; }
+function projectData(){ const d={app:"segpad",version:1,song:songTitle,segments,lyrics:lyricRaw||toLrc()}; if(!buffer&&ytId) d.youtube="https://youtu.be/"+ytId; return d; }
 function applyProject(d, from){
   if(!d || !Array.isArray(d.segments)) throw new Error("bad");
+  // 專案裡有 YouTube 連結：先載入影片，載好再套用
+  if(d.youtube && YT_OK){ const id=parseYouTube(d.youtube); if(id && !(ytReady && ytId===id && !buffer)){ loadYouTube(d.youtube,d); return; } }
   segments=d.segments; segments.forEach(s=>{ if(!s.rate) s.rate=1; if(s.pre==null) s.pre=0; if(s.fade==null) s.fade=1; });
   if(d.lyrics) parseLyrics(d.lyrics); else { lyrics=[]; lyricRaw=""; }
   save(); renderAll();
@@ -1320,7 +1433,7 @@ function cloudSave(){ if(!dbCap||!songKey||songKey==="__demo__") return; clearTi
 async function cloudFlush(){
   if(cloudBusy){ cloudDirty=true; return; } cloudBusy=true;
   try{
-    await cloudCol().doc(hashKey(songKey)).set({song:songTitle, key:songKey, segments:JSON.stringify(segments), lyrics:lyricRaw||"", count:segments.length, updatedAt:Date.now()});
+    await cloudCol().doc(hashKey(songKey)).set({song:songTitle, key:songKey, youtube:(!buffer&&ytId)?"https://youtu.be/"+ytId:"", segments:JSON.stringify(segments), lyrics:lyricRaw||"", count:segments.length, updatedAt:Date.now()});
     setCloudStatus("已同步 "+new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"}));
     refreshCloud();
   }catch(e){ console.warn(e); setCloudStatus("雲端同步失敗，稍後會再試"); }
@@ -1342,7 +1455,7 @@ function renderCloud(){
     const cur = songKey && it.key===songKey;
     row.innerHTML=`<div class="ci"><b>${esc(it.song||"未命名")}</b><span class="muted">${it.count||0} 個段落 · ${new Date(it.updatedAt||0).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}${cur?" · 目前歌曲":""}</span></div>`;
     const use=document.createElement("button"); use.className="small"; use.textContent="套用"; use.title="把這個專案的段落和歌詞套用到目前載入的歌曲";
-    use.onclick=()=>{ if(!buffer) return toast("請先載入歌曲"); try{ applyProject({song:it.song,segments:JSON.parse(it.segments||"[]"),lyrics:it.lyrics},"已套用雲端專案"); }catch(e){ toast("這個雲端專案讀不出來"); } };
+    use.onclick=()=>{ if(!hasSong() && !it.youtube) return toast("請先載入歌曲"); try{ applyProject({song:it.song,youtube:it.youtube,segments:JSON.parse(it.segments||"[]"),lyrics:it.lyrics},"已套用雲端專案"); }catch(e){ toast("這個雲端專案讀不出來"); } };
     const del=document.createElement("button"); del.className="small danger"; del.textContent="刪除";
     del.onclick=async()=>{ if(del.dataset.sure!=="1"){ del.dataset.sure="1"; del.textContent="確定刪除？"; setTimeout(()=>{ del.dataset.sure=""; del.textContent="刪除"; },3000); return; }
       try{ await cloudCol().doc(it.id).delete(); refreshCloud(); }catch(e){ toast("刪除失敗"); } };
@@ -1415,7 +1528,7 @@ function updateUI(){
   $("playBtn").textContent = P.playing ? "❚❚ 暫停" : "▶ 播放";
 }
 function frame(){
-  mediaTick();
+  mediaTick(); ytTick();
   const t=position();
   $("time").textContent = fmt(t)+" / "+fmt(duration());
   drawWave(); updateKaraoke(t);
@@ -1436,7 +1549,10 @@ $("expBtn").onclick=exportMp3;
 $("exportBtn").onclick=exportProject;
 $("playBtn").onclick=togglePlay;
 $("stopBtn").onclick=stop;
-$("vol").oninput=e=>{ ensureCtx(); master.gain.value=+e.target.value; audioEl.volume=+e.target.value; };
+$("vol").oninput=e=>{ ensureCtx(); master.gain.value=+e.target.value; audioEl.volume=+e.target.value; if(yt&&ytReady) yt.setVolume(Math.round(+e.target.value*100)); };
+$("ytBtn").onclick=()=>{ const v=$("ytUrl").value.trim(); if(!v) return toast("請先貼上 YouTube 連結"); loadYouTube(v); };
+$("ytUrl").addEventListener("keydown",e=>{ if(e.key==="Enter") $("ytBtn").click(); });
+if(!YT_OK) $("ytForm").hidden=true;
 $("rate").innerHTML=RATES.map(r=>`<option value="${r}" ${r===1?"selected":""}>${rateLabel(r)}</option>`).join("");
 $("rate").onchange=e=>{ P.rate=+e.target.value; if(P.playing && !P.seg) play(position()); };
 $("keepPitch").onchange=()=>{ if(P.playing){ const seg=segments.find(x=>x.id===P.seg); if(countdownLeft()) return; if(seg) playSeg(seg,position()); else play(position()); } };
@@ -1445,19 +1561,19 @@ $("markOut").onclick=()=>{ markOut=position(); sel=null; updateSelInfo(); };
 $("addSeg").onclick=()=>{
   const a=parseTime($("newStart").value), b=parseTime($("newEnd").value);
   if(isNaN(a)||isNaN(b)) return toast("請填入起點和終點秒數，例如 16 和 24.5");
-  if(buffer && b>duration()+0.01) return toast("終點超過歌曲長度（"+fmt(duration())+"）");
+  if(hasSong() && b>duration()+0.01) return toast("終點超過歌曲長度（"+fmt(duration())+"）");
   if(addSegment(a,Math.min(b,duration()),$("newName").value.trim())){ sel=null; markIn=markOut=null; ["newName","newStart","newEnd"].forEach(i=>$(i).value=""); }
 };
 ["newName","newStart","newEnd"].forEach(i=>$(i).addEventListener("keydown",e=>{ if(e.key==="Enter") $("addSeg").click(); }));
 $("autoSeg").onclick=()=>{
-  const syn=lyrics.filter(l=>l.time!=null); if(!buffer) return toast("請先載入歌曲"); if(!syn.length) return toast("需要有時間的歌詞（LRC）");
+  const syn=lyrics.filter(l=>l.time!=null); if(!hasSong()) return toast("請先載入歌曲"); if(!syn.length) return toast("需要有時間的歌詞（LRC）");
   syn.forEach((l,i)=>{ const end=syn[i+1]?syn[i+1].time:duration(); if(end-l.time>0.3 && segments.length<PAD_KEYS.length) addSegment(l.time,end,(l.text||"♪").slice(0,14)); });
 };
 $("editLyricsBtn").onclick=()=>{ $("lyricText").value=lyricRaw||toLrc(); $("lyricEditor").style.display="block"; $("lyricList").style.display="none"; };
 $("lyricCancel").onclick=()=>{ $("lyricEditor").style.display="none"; $("lyricList").style.display="block"; };
 $("lyricApply").onclick=()=>{
   parseLyrics($("lyricText").value);
-  const needAuto = buffer && lyrics.length && !lyrics.some(l=>l.time!=null);
+  const needAuto = hasSong() && lyrics.length && !lyrics.some(l=>l.time!=null);
   save(); $("lyricEditor").style.display="none"; $("lyricList").style.display="block"; renderAll();
   if(needAuto) autoTime("auto");
 };
